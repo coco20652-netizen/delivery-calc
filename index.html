@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>送货单数量备注自动生成</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, "Microsoft YaHei", sans-serif; background:#f4f5f7; margin:0; padding:18px; color:#222; }
+    .app { max-width:760px; margin:0 auto; }
+    .card { background:#fff; border-radius:14px; padding:18px; box-shadow:0 4px 18px rgba(0,0,0,.08); margin-bottom:14px; }
+    h2 { margin:0 0 6px; text-align:center; font-size:22px; }
+    .sub-title { text-align:center; color:#666; font-size:13px; margin-bottom:16px; line-height:1.5; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .full { grid-column:1 / -1; }
+    label { display:block; font-weight:700; margin-bottom:6px; font-size:14px; }
+    input { width:100%; padding:11px 10px; font-size:16px; border:1px solid #ccc; border-radius:9px; outline:none; background:#fff; }
+    input:focus { border-color:#222; }
+    .hint { color:#888; font-size:12px; margin-top:5px; line-height:1.4; }
+    .quick-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    button { border:0; background:#222; color:#fff; padding:9px 12px; border-radius:9px; cursor:pointer; font-size:14px; }
+    button:hover { opacity:.82; }
+    .quick-row button { background:#eee; color:#222; min-width:48px; }
+    .result-list { display:grid; gap:10px; margin-top:8px; }
+    .result-item { background:#fafafa; border:1px solid #ddd; border-radius:10px; padding:12px; display:flex; justify-content:space-between; gap:10px; align-items:center; cursor:pointer; }
+    .result-item:hover { background:#f0f0f0; }
+    .result-label { color:#666; font-size:13px; margin-bottom:4px; }
+    .result-value { font-size:18px; font-weight:700; word-break:break-all; }
+    .copy-tip { color:#888; font-size:12px; white-space:nowrap; }
+    .remark-box { margin-top:10px; background:#fff8e8; border:1px solid #f0d89b; border-radius:12px; padding:14px; cursor:pointer; }
+    .remark-box:hover { background:#fff3d1; }
+    .remark-text { font-size:18px; font-weight:700; line-height:1.5; word-break:break-all; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+    .btn-secondary { background:#666; }
+    .btn-danger { background:#b33; }
+    .warning { color:#b33; background:#fff0f0; border:1px solid #f2b7b7; padding:10px; border-radius:9px; margin-top:12px; display:none; font-size:14px; line-height:1.5; }
+    .history-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+    .history-head h3 { margin:0; font-size:18px; }
+    .history-list { display:grid; gap:10px; }
+    .history-item { border:1px solid #ddd; border-radius:12px; padding:12px; background:#fafafa; }
+    .history-title { font-weight:700; margin-bottom:6px; }
+    .history-meta { color:#555; font-size:13px; line-height:1.6; margin-bottom:8px; }
+    .history-box-detail { color:#333; font-size:13px; line-height:1.6; background:#fff; border:1px dashed #ddd; border-radius:8px; padding:8px; margin-bottom:8px; word-break:break-all; }
+    .history-remark { background:#fff; border:1px solid #e5e5e5; border-radius:8px; padding:8px; cursor:pointer; font-weight:700; line-height:1.5; word-break:break-all; }
+    .history-remark:hover { background:#f0f0f0; }
+    .empty { color:#777; font-size:14px; text-align:center; padding:16px; background:#fafafa; border-radius:10px; }
+    .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:rgba(0,0,0,.82); color:#fff; padding:10px 16px; border-radius:999px; font-size:14px; display:none; z-index:99; max-width:92vw; text-align:center; }
+    @media (max-width:640px) {
+      body { padding:10px; }
+      .card { padding:14px; border-radius:12px; }
+      h2 { font-size:20px; }
+      input { font-size:16px; padding:12px 10px; }
+      .grid { grid-template-columns:1fr; }
+      .actions { grid-template-columns:1fr; }
+      .result-item { align-items:flex-start; flex-direction:column; }
+      .copy-tip { white-space:normal; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h2>送货单数量备注自动生成</h2>
+      <div class="sub-title">数字栏支持简单加减乘除和括号，例如：20+20+10、10*(20+5)-3。备注点击即可复制。</div>
+      <div class="grid">
+        <div class="full">
+          <label>品名 / 型号（可选）</label>
+          <input id="productName" type="text" placeholder="">
+        </div>
+
+        <div>
+          <label>一箱装多少个</label>
+          <input id="perBox" type="text" placeholder="">
+          <div class="quick-row">
+            <button type="button" data-perbox="10">10</button>
+            <button type="button" data-perbox="20">20</button>
+            <button type="button" data-perbox="25">25</button>
+            <button type="button" data-perbox="50">50</button>
+          </div>
+        </div>
+        <div>
+          <label>整箱数量</label>
+          <input id="fullBoxes" type="text" placeholder="">
+          <div class="hint">这里算的是“整箱有多少箱”。</div>
+        </div>
+        <div>
+          <label>尾数</label>
+          <input id="tailQty" type="text" placeholder="">
+        </div>
+        <div>
+          <label>备品数量</label>
+          <input id="spareQty" type="text" placeholder="">
+        </div>
+      </div>
+      <div id="warning" class="warning"></div>
+    </div>
+
+    <div class="card">
+      <div class="result-list">
+        <div class="result-item" onclick="copyById('billQty')">
+          <div><div class="result-label">数量 / 计费数量</div><div class="result-value"><span id="billQty">0</span> 个</div></div>
+          <div class="copy-tip">点击复制</div>
+        </div>
+        <div class="result-item" onclick="copyById('boxTotal')">
+          <div><div class="result-label">箱数合计</div><div class="result-value"><span id="boxTotal">0</span> 箱</div></div>
+          <div class="copy-tip">点击复制</div>
+        </div>
+        <div class="result-item" onclick="copyById('actualQty')">
+          <div><div class="result-label">共计 / 含备品</div><div class="result-value"><span id="actualQty">0</span> 个</div></div>
+          <div class="copy-tip">点击复制</div>
+        </div>
+      </div>
+      <div class="remark-box" onclick="copyRemark()">
+        <div class="result-label">备注（点击整行复制）</div>
+        <div class="remark-text" id="remark">共计0个</div>
+      </div>
+      <div class="actions">
+        <button type="button" onclick="saveHistory()">保存到历史记录</button>
+        <button type="button" class="btn-secondary" onclick="copyFullLine()">复制整行</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="history-head">
+        <h3>历史记录</h3>
+        <button type="button" class="btn-danger" onclick="clearHistory()">清空历史</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast">已复制</div>
+
+  <script>
+    const inputIds = ['productName', 'perBox', 'fullBoxes', 'tailQty', 'spareQty'];
+    inputIds.forEach(id => document.getElementById(id).addEventListener('input', calculate));
+    document.querySelectorAll('[data-perbox]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('perBox').value = btn.dataset.perbox;
+        calculate();
+      });
+    });
+
+    let currentData = {};
+
+    function getExprValue(id) {
+      const raw = document.getElementById(id).value.trim();
+      if (!raw) return { value: 0, ok: true, raw: '' };
+      const normalized = raw.replace(/×/g, '*').replace(/÷/g, '/').replace(/，/g, ',');
+      if (!/^[0-9+\-*/().\s]+$/.test(normalized)) {
+        return { value: 0, ok: false, raw };
+      }
+      try {
+        const result = Function('"use strict"; return (' + normalized + ')')();
+        if (typeof result !== 'number' || !Number.isFinite(result)) {
+          return { value: 0, ok: false, raw };
+        }
+        return { value: result, ok: true, raw };
+      } catch (e) {
+        return { value: 0, ok: false, raw };
+      }
+    }
+
+    function cleanNumber(num) {
+      const rounded = Math.round(num * 1000000) / 1000000;
+      return Number.isInteger(rounded) ? rounded : rounded;
+    }
+
+    function calculate() {
+      const productName = document.getElementById('productName').value.trim();
+      const perBoxObj = getExprValue('perBox');
+      const fullBoxesObj = getExprValue('fullBoxes');
+      const tailQtyObj = getExprValue('tailQty');
+      const spareQtyObj = getExprValue('spareQty');
+
+      const perBox = cleanNumber(perBoxObj.value);
+      const fullBoxes = cleanNumber(fullBoxesObj.value);
+      const fullBoxesRaw = fullBoxesObj.raw || String(fullBoxes || '');
+      const tailQty = cleanNumber(tailQtyObj.value);
+      const spareQty = cleanNumber(spareQtyObj.value);
+
+      let warnings = [];
+      if (!perBoxObj.ok) warnings.push('一箱装数格式不对，只能输入数字、加减乘除和括号。');
+      if (!fullBoxesObj.ok) warnings.push('整箱数量格式不对，例如：50 或 20+20+10。');
+      if (!tailQtyObj.ok) warnings.push('尾数格式不对，只能输入数字、加减乘除和括号。');
+      if (!spareQtyObj.ok) warnings.push('备品数量格式不对，只能输入数字、加减乘除和括号。');
+      if (perBox <= 0 && (fullBoxes > 0 || tailQty > 0 || spareQty > 0)) warnings.push('请先填写“一箱装多少个”，不然数量可能算错。');
+      if (perBox > 0 && tailQty >= perBox) warnings.push('尾数已经大于或等于一箱装数，建议改成整箱。');
+      if (perBox < 0 || fullBoxes < 0 || tailQty < 0 || spareQty < 0) warnings.push('不建议输入负数，请检查。');
+
+      const actualQty = cleanNumber(Math.max(perBox * fullBoxes + tailQty, 0));
+      const billQty = cleanNumber(Math.max(actualQty - spareQty, 0));
+      const boxTotal = cleanNumber(Math.max(fullBoxes + (tailQty > 0 ? 1 : 0), 0));
+      if (spareQty > actualQty && actualQty > 0) warnings.push('备品数量大于共计数量，请检查是不是填错了。');
+
+      const warningBox = document.getElementById('warning');
+      warningBox.innerHTML = warnings.join('<br>');
+      warningBox.style.display = warnings.length ? 'block' : 'none';
+
+      const remark = buildRemark(tailQty, spareQty, actualQty);
+      const boxDetail = buildBoxDetail(fullBoxesRaw, fullBoxes, tailQty, boxTotal);
+      currentData = {
+        productName, perBox, fullBoxes, fullBoxesRaw, tailQty, spareQty,
+        billQty, boxTotal, actualQty, remark, boxDetail, time: formatTime(new Date())
+      };
+
+      document.getElementById('billQty').textContent = billQty;
+      document.getElementById('boxTotal').textContent = boxTotal;
+      document.getElementById('actualQty').textContent = actualQty;
+      document.getElementById('remark').textContent = remark;
+    }
+
+    function buildRemark(tailQty, spareQty, actualQty) {
+      const parts = [];
+      if (tailQty > 0) parts.push(`尾数${tailQty}个`);
+      if (spareQty > 0) parts.push(`备品${spareQty}个`);
+      parts.push(`共计${actualQty}个`);
+      return parts.join('，');
+    }
+
+    function buildBoxDetail(fullBoxesRaw, fullBoxes, tailQty, boxTotal) {
+      const raw = String(fullBoxesRaw || '').trim();
+      const showRaw = raw && raw !== String(fullBoxes);
+      let detail = showRaw ? `整箱明细：${raw} = ${fullBoxes}箱` : `整箱：${fullBoxes}箱`;
+      if (tailQty > 0) {
+        detail += `，尾数单独1箱，箱数合计${boxTotal}箱`;
+      } else {
+        detail += `，无尾箱，箱数合计${boxTotal}箱`;
+      }
+      return detail;
+    }
+
+    async function copyText(text) {
+      text = String(text);
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (err) {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+      }
+      showToast('已复制：' + text);
+    }
+
+    function copyById(id) { copyText(document.getElementById(id).textContent); }
+    function copyRemark() { copyText(document.getElementById('remark').textContent); }
+    function copyFullLine() {
+      const prefix = currentData.productName ? `${currentData.productName}｜` : '';
+      copyText(`${prefix}数量${currentData.billQty}｜箱数${currentData.boxTotal}｜${currentData.remark}`);
+    }
+
+    function saveHistory() {
+      calculate();
+      if (!currentData.actualQty && !currentData.boxTotal && !currentData.billQty) {
+        showToast('还没有可保存的数据');
+        return;
+      }
+      const list = getHistory();
+      list.unshift(currentData);
+      localStorage.setItem('deliveryCalcHistoryV2', JSON.stringify(list.slice(0, 30)));
+      renderHistory();
+      showToast('已保存到历史记录');
+    }
+
+    function getHistory() {
+      try {
+        const newer = JSON.parse(localStorage.getItem('deliveryCalcHistoryV2')) || [];
+        const older = JSON.parse(localStorage.getItem('deliveryCalcHistory')) || [];
+        return newer.length ? newer : older;
+      } catch (e) { return []; }
+    }
+
+    function clearHistory() {
+      if (!confirm('确定要清空全部历史记录吗？')) return;
+      localStorage.removeItem('deliveryCalcHistoryV2');
+      localStorage.removeItem('deliveryCalcHistory');
+      renderHistory();
+      showToast('历史记录已清空');
+    }
+
+    function renderHistory() {
+      const list = getHistory();
+      const box = document.getElementById('historyList');
+      if (!list.length) {
+        box.innerHTML = '<div class="empty">暂无历史记录。保存后会显示在这里。</div>';
+        return;
+      }
+      box.innerHTML = list.map((item, index) => {
+        const nameLine = item.productName ? `<div class="history-title">${escapeHtml(item.productName)} ｜ ${escapeHtml(item.time)} ｜ 记录 #${index + 1}</div>` : `<div class="history-title">${escapeHtml(item.time)} ｜ 记录 #${index + 1}</div>`;
+        return `
+          <div class="history-item">
+            ${nameLine}
+            <div class="history-meta">
+              单箱${item.perBox} ｜ 整箱${item.fullBoxes} ｜ 尾数${item.tailQty} ｜ 备品${item.spareQty}<br>
+              数量${item.billQty} ｜ 箱数${item.boxTotal} ｜ 共计${item.actualQty}
+            </div>
+            <div class="history-box-detail">${escapeHtml(item.boxDetail || buildBoxDetail(item.fullBoxesRaw || item.fullBoxes, item.fullBoxes, item.tailQty, item.boxTotal))}</div>
+            <div class="history-remark" onclick="copyText('${escapeForJs(item.remark)}')">${escapeHtml(item.remark)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function formatTime(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      const h = String(date.getHours()).padStart(2, '0');
+      const min = String(date.getMinutes()).padStart(2, '0');
+      return `${y}-${m}-${d} ${h}:${min}`;
+    }
+
+    function showToast(text) {
+      const toast = document.getElementById('toast');
+      toast.textContent = text;
+      toast.style.display = 'block';
+      clearTimeout(window.toastTimer);
+      window.toastTimer = setTimeout(() => toast.style.display = 'none', 1600);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;');
+    }
+
+    function escapeForJs(str) {
+      return String(str).replaceAll('\\','\\\\').replaceAll("'","\\'").replaceAll('\n','\\n').replaceAll('\r','');
+    }
+
+    calculate();
+    renderHistory();
+  </script>
+</body>
+</html>
